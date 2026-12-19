@@ -2114,6 +2114,35 @@
     }
     .voice-end.holding::after { width: 100%; transition: width 0.8s linear; }
     .voice-hint { font-size: 0.74rem; color: #64748b; max-width: 85%; line-height: 1.4; }
+
+    /* AJUSTES DE LA CONVERSACIÓN POR VOZ + MODALES CON SCROLL EN MÓVIL */
+    .modal-card { max-height: calc(100dvh - 40px); overflow-y: auto; }
+    .voice-orb-wrap { cursor: pointer; }
+    .form-group label.check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+      color: var(--text-main);
+      cursor: pointer;
+      text-transform: none;
+      letter-spacing: 0;
+      margin-bottom: 0;
+    }
+    .check-row input { width: 18px; height: 18px; accent-color: var(--green-primary); flex-shrink: 0; }
+    .voice-select-full {
+      width: 100%;
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      font-family: var(--font-body);
+      outline: none;
+    }
+    .voice-select-full:focus { border-color: var(--green-primary); }
+    .voice-setting-hint { font-size: 0.74rem; color: var(--text-dim); margin-top: 6px; line-height: 1.4; }
   </style>
 </head>
 <body>
@@ -2340,7 +2369,7 @@
 
   <!-- PANTALLA DE VOZ (MODO MANOS LIBRES) -->
   <div class="voice-overlay" id="voice-overlay" data-state="waiting">
-    <div class="voice-orb-wrap">
+    <div class="voice-orb-wrap" id="voice-orb-wrap" title="Toque para interrumpir a Ergo">
       <div class="voice-orb-aura"></div>
       <div class="voice-orb"></div>
     </div>
@@ -2348,7 +2377,7 @@
     <div class="voice-caption" id="voice-caption"></div>
     <div class="voice-reply" id="voice-reply"></div>
     <button type="button" class="voice-end" id="voice-end">Mantenga pulsado para terminar</button>
-    <div class="voice-hint">También puede decir «adiós Ergo». La pantalla evita toques accidentales en el bolsillo.</div>
+    <div class="voice-hint">Toque el orbe para interrumpir a Ergo. También puede decir «adiós Ergo» para terminar. La pantalla evita toques accidentales en el bolsillo.</div>
   </div>
 
   <!-- API KEY MODAL -->
@@ -2540,6 +2569,20 @@
         </div>
       </div>
 
+      <div class="form-group">
+        <label for="voice-patience">Conversación por voz: paciencia al esperar su turno</label>
+        <select id="voice-patience" class="voice-select-full">
+          <option value="fast">Rápida: responde tras 1 s de silencio</option>
+          <option value="normal">Normal: tras 1,5 s de silencio</option>
+          <option value="slow">Paciente: tras 2,3 s (si piensa mientras habla)</option>
+        </select>
+        <label class="check-row" style="margin-top:12px;">
+          <input type="checkbox" id="voice-bargein" />
+          <span>Poder interrumpir a Ergo con la voz</span>
+        </label>
+        <p class="voice-setting-hint">Actívelo solo con auriculares: sin ellos el micrófono puede oír la propia voz de Ergo. Siempre puede tocar el orbe para interrumpirle.</p>
+      </div>
+
       <div class="profile-toast" id="profile-toast">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
         <span>Ficha actualizada y fijada en la memoria permanente de Ergo.</span>
@@ -2604,6 +2647,10 @@
     let speechSeq = 0;
     const HF_IDLE_MS = 10 * 60 * 1000; // se desactiva solo tras 10 min sin hablar
     const HF_STOP_PHRASES = /(adios ergo|fin de la conversacion|desactiva(r)? (el )?modo manos libres|terminar manos libres)/;
+    const STORAGE_PATIENCE = 'ergo_patience_v1';
+    const STORAGE_BARGEIN = 'ergo_bargein_v1';
+    let patience = 'normal';
+    let bargeIn = false;
 
     // Elementos DOM principales
     const chatMessages = document.getElementById('chat-messages');
@@ -3048,6 +3095,7 @@
       if (profileFact2) profileFact2.value = p.fact2 || '';
       if (profileFact3) profileFact3.value = p.fact3 || '';
       if (profileToast) profileToast.classList.remove('visible');
+      loadVoiceSettingsUI();
       if (profileModalOverlay) profileModalOverlay.classList.add('active');
     }
 
@@ -3111,7 +3159,7 @@ Tu comportamiento y carácter:
      • Impuestos (IVA aplicable, normalmente el 21% en España o impuestos locales pertinentes).
      • Costes y tiempos estimados de entrega / envío a domicilio.
      • Precio final total (precio íntegro con impuestos y entrega incluidos).
-  4. Concluye con un veredicto o consejo refinado de mayordomo aconsejando la opción con mejor garantía, velocidad de entrega o ahorro real.${handsFree ? '\n- MODO MANOS LIBRES ACTIVO: ' + userName + ' te habla por voz con el móvil en el bolsillo y oye tu respuesta en voz alta. Responde en una a tres frases cortas, en lenguaje hablado natural, sin listas, sin tablas, sin Markdown, sin enlaces y sin emojis, salvo que pida expresamente algo largo.' : ''}`;
+  4. Concluye con un veredicto o consejo refinado de mayordomo aconsejando la opción con mejor garantía, velocidad de entrega o ahorro real.${handsFree ? '\n- MODO MANOS LIBRES ACTIVO: ' + userName + ' te habla por voz con el móvil en el bolsillo y oye tu respuesta en voz alta. Responde en una a tres frases cortas, en lenguaje hablado natural, sin listas, sin tablas, sin Markdown, sin enlaces y sin emojis, salvo que pida expresamente algo largo. No repitas saludos ni fórmulas de cortesía en cada respuesta: conversa con naturalidad, como en una charla.' : ''}`;
     }
 
     /* ==========================================================================
@@ -3235,7 +3283,15 @@ Tu comportamiento y carácter:
 
     function finishSpeaking() {
       setSpeakingState(false);
-      if (handsFree) scheduleListen(450);
+      speakStartedAt = 0;
+      currentSpeechText = '';
+      if (!handsFree) return;
+      // Si el usuario habló mientras Ergo hablaba o pensaba, ahora es su turno de recibir respuesta
+      if (pendingTurn) {
+        flushPendingTurn();
+        return;
+      }
+      scheduleListen(550); // pequeña pausa para que no se oiga la cola de su propia voz
     }
 
     function speakText(rawText) {
@@ -3253,7 +3309,12 @@ Tu comportamiento y carácter:
 
       const mySeq = speechSeq;
       const chunks = splitForSpeech(clean);
+      currentSpeechText = clean;
+      speakStartedAt = Date.now();
+      speakMaxMs = clean.length * 110 + 10000; // si la síntesis se atasca, el vigilante lo corrige
       setSpeakingState(true);
+      // Sin interrupción por voz, el micrófono se cierra mientras Ergo habla (evita oírse a sí mismo)
+      if (handsFree && !bargeIn) abortRecognitionQuiet();
 
       chunks.forEach((chunk, idx) => {
         const u = new SpeechSynthesisUtterance(chunk);
@@ -3319,7 +3380,7 @@ Tu comportamiento y carácter:
         recognition = new SpeechRec();
         recognition.lang = 'es-ES';
         recognition.continuous = false;
-        recognition.interimResults = false;
+        recognition.interimResults = true;
 
         recognition.onstart = () => {
           isRecording = true;
@@ -3332,29 +3393,46 @@ Tu comportamiento y carácter:
             : "Escuchando su voz, señor Izan...";
         };
 
-        recognition.onresult = (e) => {
-          if (!(e.results && e.results[0] && e.results[0][0])) return;
-          const transcript = (e.results[0][0].transcript || '').trim();
-          if (!transcript) return;
-          hfErrorStreak = 0;
+        // El usuario vuelve a hablar: su turno sigue abierto mientras haya voz
+        recognition.onspeechstart = () => {
+          if (handsFree && (turnBuffer || turnInterim)) clearTimeout(turnTimer);
+        };
+        recognition.onspeechend = () => {
+          if (handsFree && (turnBuffer || turnInterim)) armTurnTimer();
+        };
 
-          if (handsFree) {
-            hfLastActivity = Date.now();
-            const norm = transcript.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-            if (HF_STOP_PHRASES.test(norm)) {
-              setHandsFree(false);
-              speakText('Muy bien, señor. Me retiro en silencio hasta que me llame.');
-              return;
-            }
-            if (voiceCaption) voiceCaption.textContent = '« ' + transcript + ' »';
-            if (voiceReply) voiceReply.textContent = '';
-            userInput.value = transcript;
-            adjustTextareaHeight();
-            sendMessage();
-          } else {
-            userInput.value = (userInput.value ? userInput.value + ' ' : '') + transcript;
-            adjustTextareaHeight();
+        recognition.onresult = (e) => {
+          let interim = '';
+          const finals = [];
+          for (let i = e.resultIndex; i < e.results.length; i++) {
+            const r = e.results[i];
+            const t = (r[0] && r[0].transcript) ? r[0].transcript : '';
+            if (r.isFinal) finals.push(t); else interim += t;
           }
+          const finalText = finals.join(' ').trim();
+          const interimText = interim.trim();
+          if (!finalText && !interimText) return;
+
+          // Dictado manual con el botón del micrófono: solo se usa el texto definitivo
+          if (!handsFree) {
+            if (finalText) {
+              userInput.value = (userInput.value ? userInput.value + ' ' : '') + finalText;
+              adjustTextareaHeight();
+            }
+            return;
+          }
+
+          if (isSpeaking) {
+            if (!bargeIn) return;
+            // Ergo está hablando y la interrupción por voz está activa: ¿es el usuario o es el eco?
+            if (!shouldBargeIn(finalText || interimText)) return;
+            stopSpeaking();
+          }
+
+          hfErrorStreak = 0;
+          if (finalText) turnBuffer = (turnBuffer + ' ' + finalText).trim();
+          turnInterim = interimText;
+          onUserSpeechActivity();
         };
 
         recognition.onerror = (e) => {
@@ -3377,7 +3455,16 @@ Tu comportamiento y carácter:
 
         recognition.onend = () => {
           stopRecording();
-          if (handsFree) scheduleListen(350);
+          if (!handsFree) return;
+          // Lo que se oyó pero no llegó a cerrarse cuenta como parte de su turno
+          if (turnInterim) {
+            turnBuffer = (turnBuffer + ' ' + turnInterim).trim();
+            turnInterim = '';
+            updateVoiceCaption();
+          }
+          if (turnBuffer) armTurnTimer();
+          // Reabrir el micrófono casi sin hueco si está a mitad de turno, para no perder palabras
+          scheduleListen(turnBuffer ? 60 : 300);
         };
       } catch (err) {
         console.warn("Error iniciando SpeechRec:", err);
@@ -3390,6 +3477,7 @@ Tu comportamiento y carácter:
       let st = 'waiting';
       let label = 'En espera';
       if (isSpeaking) { st = 'speaking'; label = 'Ergo habla'; }
+      else if (turnBuffer || turnInterim) { st = 'listening'; label = 'Le escucho'; }
       else if (isThinking) { st = 'thinking'; label = 'Deliberando'; }
       else if (isRecording) { st = 'listening'; label = 'Le escucho'; }
       voiceOverlay.setAttribute('data-state', st);
@@ -3410,31 +3498,178 @@ Tu comportamiento y carácter:
         if (voiceReply) voiceReply.textContent = '';
         voiceOverlay.classList.add('active');
         refreshVoiceUI();
-        voiceUiTimer = setInterval(refreshVoiceUI, 300);
+        voiceUiTimer = setInterval(() => { refreshVoiceUI(); hfWatchdog(); }, 300);
       } else {
         voiceOverlay.classList.remove('active');
       }
     }
 
     /* ---------- MODO MANOS LIBRES: escuchar → enviar → hablar → escuchar ---------- */
+    /* ---------- TURNOS DE PALABRA ---------- */
+    const PATIENCE_MS = { fast: 1000, normal: 1500, slow: 2300 };
+    const FILLER_WORDS = new Set(['eh', 'em', 'ehm', 'mm', 'mmm', 'hm', 'hmm', 'ah', 'ay', 'uh', 'um', 'oh']);
+    // Palabras con las que una frase suele quedar a medias: se espera un poco más
+    const OPEN_ENDINGS = new Set(['y', 'e', 'o', 'u', 'pero', 'porque', 'que', 'como', 'cuando', 'donde', 'si', 'aunque',
+      'para', 'por', 'con', 'sin', 'de', 'del', 'en', 'a', 'al', 'la', 'el', 'los', 'las', 'un', 'una', 'unos', 'unas',
+      'mi', 'tu', 'su', 'mas', 'menos', 'entonces', 'tambien', 'ademas', 'es', 'esta', 'era', 'pues', 'bueno', 'digamos', 'sea', 'este']);
+    const BARGE_COMMANDS = /\b(espera|espere|un momento|calla|callate|silencio|basta|detente|alto|ergo)\b/;
+
+    let turnBuffer = '';      // lo ya reconocido de su turno actual
+    let turnInterim = '';     // lo que está diciendo ahora mismo (aún sin cerrar)
+    let turnTimer = null;
+    let pendingTurn = '';     // turno ya cerrado que espera a que Ergo termine de pensar/hablar
+    let hfTimerPending = false;
+    let hfStartAt = 0;
+    let currentSpeechText = '';
+    let speakStartedAt = 0;
+    let speakMaxMs = 0;
+
+    function normalizeText(t) {
+      return (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function incompleteEnding(text) {
+      if (/[,;:…-]\s*$/.test(text)) return true;
+      const w = normalizeText(text).split(' ').pop();
+      return OPEN_ENDINGS.has(w);
+    }
+
+    function isNoiseTurn(text) {
+      const words = normalizeText(text).split(' ').filter(Boolean);
+      if (!words.length) return true;
+      return words.every(w => FILLER_WORDS.has(w));
+    }
+
+    function userHasFloor() {
+      return !!(turnBuffer || turnInterim);
+    }
+
+    function updateVoiceCaption() {
+      if (!voiceCaption) return;
+      const t = (turnBuffer + ' ' + turnInterim).trim();
+      voiceCaption.textContent = t ? '« ' + t + ' »' : '';
+    }
+
+    function endpointDelay() {
+      const base = PATIENCE_MS[patience] || PATIENCE_MS.normal;
+      const text = (turnBuffer + ' ' + turnInterim).trim();
+      return incompleteEnding(text) ? base + 1000 : base;
+    }
+
+    function armTurnTimer() {
+      clearTimeout(turnTimer);
+      if (!handsFree) return;
+      turnTimer = setTimeout(onTurnTimeout, endpointDelay());
+    }
+
+    function onUserSpeechActivity() {
+      hfLastActivity = Date.now();
+      updateVoiceCaption();
+      armTurnTimer();
+    }
+
+    function onTurnTimeout() {
+      if (!handsFree) return;
+      if (turnInterim && isRecording) { armTurnTimer(); return; } // aún está hablando
+      if (turnInterim) {
+        turnBuffer = (turnBuffer + ' ' + turnInterim).trim();
+        turnInterim = '';
+      }
+      commitTurn();
+    }
+
+    function commitTurn() {
+      clearTimeout(turnTimer);
+      const text = turnBuffer.trim();
+      turnBuffer = '';
+      turnInterim = '';
+      if (!text || isNoiseTurn(text)) {
+        updateVoiceCaption();
+        return;
+      }
+      hfLastActivity = Date.now();
+      if (HF_STOP_PHRASES.test(normalizeText(text))) {
+        setHandsFree(false);
+        speakText('Muy bien, señor. Me retiro en silencio hasta que me llame.');
+        return;
+      }
+      if (voiceCaption) voiceCaption.textContent = '« ' + text + ' »';
+      // Ergo está pensando o hablando: el turno del usuario queda en cola, nunca se pierde ni se pisa
+      if (isThinking || isSpeaking) {
+        pendingTurn = (pendingTurn ? pendingTurn + ' ' : '') + text;
+        return;
+      }
+      dispatchTurn(text);
+    }
+
+    function dispatchTurn(text) {
+      if (voiceReply) voiceReply.textContent = '';
+      userInput.value = text;
+      adjustTextareaHeight();
+      sendMessage();
+    }
+
+    function flushPendingTurn() {
+      if (!pendingTurn || isThinking || isSpeaking) return;
+      const t = pendingTurn;
+      pendingTurn = '';
+      dispatchTurn(t);
+    }
+
+    // Con la interrupción por voz activa: ¿lo oído es el usuario o es el eco de Ergo?
+    function shouldBargeIn(heard) {
+      const norm = normalizeText(heard);
+      const words = norm.split(' ').filter(Boolean);
+      if (!words.length) return false;
+      if (BARGE_COMMANDS.test(norm)) return true;
+      if (words.length < 2) return false;
+      const spoken = new Set(normalizeText(currentSpeechText).split(' '));
+      let hits = 0;
+      words.forEach(w => { if (spoken.has(w)) hits++; });
+      return hits / words.length < 0.6;
+    }
+
+    function abortRecognitionQuiet() {
+      try { if (recognition && isRecording) recognition.abort(); } catch (e) {}
+    }
+
+    // Vigilante: corrige voz atascada y bucles de escucha detenidos
+    function hfWatchdog() {
+      if (!handsFree) return;
+      const now = Date.now();
+      if (isSpeaking && speakStartedAt && now - speakStartedAt > speakMaxMs) {
+        stopSpeaking();
+        finishSpeaking();
+        return;
+      }
+      if (!isRecording && !hfTimerPending && !document.hidden && !(isSpeaking && !bargeIn) && now - hfStartAt > 1500) {
+        scheduleListen(150);
+      }
+    }
+
     function scheduleListen(delay = 400) {
       clearTimeout(hfListenTimer);
       if (!handsFree) return;
+      hfTimerPending = true;
       hfListenTimer = setTimeout(startHandsFreeListening, delay);
     }
 
     function startHandsFreeListening() {
+      hfTimerPending = false;
       if (!handsFree) return;
       if (Date.now() - hfLastActivity > HF_IDLE_MS) {
         setHandsFree(false);
         statusText.textContent = "Manos libres desactivado por inactividad";
         return;
       }
-      // Si está pensando, hablando o ya escuchando, el propio ciclo reprograma la escucha después
-      if (isThinking || isSpeaking || isRecording || document.hidden) return;
+      // Escucha incluso mientras Ergo piensa (lo que diga queda en cola); mientras habla, solo con interrupción por voz
+      if (isRecording || document.hidden) return;
+      if (isSpeaking && !bargeIn) return;
       if (!recognition) initRecognition();
       if (!recognition) return;
       try {
+        hfStartAt = Date.now();
         recognition.start();
       } catch (err) {
         scheduleListen(900);
@@ -3457,6 +3692,27 @@ Tu comportamiento y carácter:
       wakeLock = null;
     }
 
+    function resetTurnState() {
+      clearTimeout(turnTimer);
+      turnBuffer = '';
+      turnInterim = '';
+      pendingTurn = '';
+    }
+
+    function readVoiceSettings() {
+      const pt = localStorage.getItem(STORAGE_PATIENCE);
+      patience = PATIENCE_MS[pt] ? pt : 'normal';
+      bargeIn = localStorage.getItem(STORAGE_BARGEIN) === 'true';
+    }
+
+    function loadVoiceSettingsUI() {
+      readVoiceSettings();
+      const selP = document.getElementById('voice-patience');
+      const chkB = document.getElementById('voice-bargein');
+      if (selP) selP.value = patience;
+      if (chkB) chkB.checked = bargeIn;
+    }
+
     function setHandsFree(on) {
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (on && !SpeechRec) {
@@ -3472,8 +3728,11 @@ Tu comportamiento y carácter:
           : "Activar modo manos libres (conversación por voz)";
       }
       clearTimeout(hfListenTimer);
+      hfTimerPending = false;
+      resetTurnState();
 
       if (handsFree) {
+        readVoiceSettings();
         hfLastActivity = Date.now();
         hfErrorStreak = 0;
         if (isMuted) {
@@ -4326,7 +4585,19 @@ Tu comportamiento y carácter:
           ];
         }
 
-        const reply = await queryGeminiWithSmartDiscovery(payloadHistory);
+        let reply;
+        let streamed = false;
+        if (cachedWorkingModel) {
+          try {
+            reply = await runStreamingReply(payloadHistory);
+            streamed = true;
+          } catch (streamFail) {
+            console.warn('Streaming no disponible, uso la respuesta completa:', streamFail);
+            reply = await queryGeminiWithSmartDiscovery(payloadHistory);
+          }
+        } else {
+          reply = await queryGeminiWithSmartDiscovery(payloadHistory);
+        }
         
         current.messages.push({
           role: 'model',
@@ -4336,11 +4607,20 @@ Tu comportamiento y carácter:
         saveConversations();
         renderConversationsList();
 
-        appendMessageUI('ergo', reply);
-        if (handsFree) showVoiceReply(reply);
+        if (!streamed) {
+          appendMessageUI('ergo', reply);
+          if (handsFree) showVoiceReply(reply);
+        }
 
         // Locución en voz alta con la voz seleccionada
-        speakText(reply);
+        if (streamed) {
+          // La voz ya ha ido saliendo frase a frase mientras llegaba la respuesta
+        } else if (handsFree && (userHasFloor() || pendingTurn)) {
+          // El usuario ya ha vuelto a hablar mientras Ergo deliberaba: Ergo no le pisa el turno.
+          // La respuesta queda en pantalla y la conversación continúa con lo que acaba de decir.
+        } else {
+          speakText(reply);
+        }
 
       } catch (error) {
         console.error("Error en Ergo:", error);
@@ -4358,7 +4638,8 @@ Tu comportamiento y carácter:
       } finally {
         setThinkingState(false);
         if (handsFree) {
-          scheduleListen(600);
+          scheduleListen(300);
+          flushPendingTurn();
         } else {
           userInput.focus();
         }
@@ -4370,6 +4651,183 @@ Tu comportamiento y carácter:
      * 1. Consulta la lista oficial de modelos habilitados para esta llave específica.
      * 2. Si no es posible, prueba la lista priorizada CANDIDATE_MODELS con fallback automático.
      */
+    /* ==========================================================================
+       RESPUESTA EN STREAMING: Ergo empieza a hablar mientras Gemini aún escribe
+       ========================================================================== */
+    function buildGeminiPayload(history) {
+      const formattedContents = history.map(turn => {
+        const parts = [];
+        if (turn.attachment && turn.attachment.base64 && turn.attachment.mimeType) {
+          parts.push({ inline_data: { mime_type: turn.attachment.mimeType, data: turn.attachment.base64 } });
+        }
+        if (turn.parts && Array.isArray(turn.parts)) {
+          turn.parts.forEach(p => {
+            if (p.inline_data) {
+              parts.push({ inline_data: p.inline_data });
+            } else if (p.inlineData) {
+              parts.push({ inline_data: { mime_type: p.inlineData.mimeType, data: p.inlineData.data } });
+            }
+            if (p.text) parts.push({ text: p.text });
+          });
+        }
+        if (parts.length === 0) parts.push({ text: '' });
+        return { role: turn.role, parts: parts };
+      });
+      return {
+        contents: formattedContents,
+        systemInstruction: { parts: [{ text: buildSystemInstruction() }] },
+        generationConfig: { temperature: 0.7 }
+      };
+    }
+
+    function beginStreamSpeech() {
+      stopSpeaking();
+      return {
+        seq: speechSeq,
+        buf: '',
+        pending: 0,
+        done: false,
+        started: false,
+        muted: isMuted || typeof speechSynthesis === 'undefined'
+      };
+    }
+
+    function speakStreamChunk(ss, raw) {
+      if (ss.muted || ss.seq !== speechSeq) return;
+      const clean = cleanTextForSpeech(raw);
+      if (!clean) return;
+
+      if (!ss.started) {
+        // Si el usuario ya ha vuelto a hablar mientras Ergo pensaba, Ergo no le pisa el turno
+        if (handsFree && (userHasFloor() || pendingTurn)) { ss.muted = true; return; }
+        ss.started = true;
+        currentSpeechText = '';
+        speakStartedAt = Date.now();
+        speakMaxMs = 12000;
+        setSpeakingState(true);
+        if (handsFree && !bargeIn) abortRecognitionQuiet();
+      }
+
+      currentSpeechText += ' ' + clean;
+      speakMaxMs += clean.length * 110 + 4000;
+      ss.pending++;
+
+      const u = new SpeechSynthesisUtterance(clean);
+      if (selectedVoice) u.voice = selectedVoice;
+      u.lang = (selectedVoice && selectedVoice.lang) || 'es-ES';
+      u.rate = 1.0;
+      u.pitch = 0.96;
+      u.onend = () => {
+        if (ss.seq !== speechSeq) return;
+        ss.pending--;
+        if (ss.done && ss.pending <= 0) finishSpeaking();
+      };
+      u.onerror = () => {
+        if (ss.seq !== speechSeq) return;
+        speechSeq++;
+        try { speechSynthesis.cancel(); } catch (e) {}
+        finishSpeaking();
+      };
+      speechSynthesis.speak(u);
+    }
+
+    function feedStreamSpeech(ss, delta) {
+      if (ss.muted || ss.seq !== speechSeq) return;
+      ss.buf += delta;
+      // No leer bloques de código a medias
+      if ((ss.buf.match(/```/g) || []).length % 2 === 1) return;
+      const re = /[\s\S]*?(?:[.!?…]+["»”)\]]*(?=\s)|\n)/g;
+      const sentences = [];
+      let m;
+      let lastEnd = 0;
+      while ((m = re.exec(ss.buf)) !== null) {
+        sentences.push(m[0]);
+        lastEnd = re.lastIndex;
+      }
+      ss.buf = ss.buf.slice(lastEnd);
+      sentences.forEach(sn => speakStreamChunk(ss, sn));
+    }
+
+    function endStreamSpeech(ss) {
+      if (ss.seq !== speechSeq) return;
+      if (!ss.muted && ss.buf.trim()) {
+        const rest = ss.buf;
+        ss.buf = '';
+        speakStreamChunk(ss, rest);
+      }
+      ss.done = true;
+      if (ss.started && ss.pending <= 0) {
+        finishSpeaking();
+      } else if (!ss.started && handsFree) {
+        scheduleListen(300); // no hubo nada que decir en voz alta
+      }
+    }
+
+    async function runStreamingReply(history) {
+      const model = cachedWorkingModel;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildGeminiPayload(history))
+      });
+      if (!response.ok || !response.body || !response.body.getReader) {
+        const err = new Error('STREAM_UNAVAILABLE_' + response.status);
+        err.status = response.status;
+        throw err;
+      }
+
+      const row = appendMessageUI('ergo', '', true);
+      const container = row.querySelector('.message-bubble > div');
+      const ss = beginStreamSpeech();
+      let full = '';
+
+      const onText = (t) => {
+        if (!full) thinkingIndicator.classList.remove('visible');
+        full += t;
+        if (container) container.innerHTML = parseMarkdown(full);
+        scrollToBottom();
+        if (handsFree) showVoiceReply(full);
+        feedStreamSpeech(ss, t);
+      };
+
+      const handleLine = (rawLine) => {
+        const line = rawLine.trim();
+        if (!line.startsWith('data:')) return;
+        const json = line.slice(5).trim();
+        if (!json || json === '[DONE]') return;
+        let obj = null;
+        try { obj = JSON.parse(json); } catch (e) { return; }
+        const parts = obj && obj.candidates && obj.candidates[0] && obj.candidates[0].content && obj.candidates[0].content.parts;
+        if (!parts) return;
+        parts.forEach(p => { if (p.text && !p.thought) onText(p.text); });
+      };
+
+      try {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          let nl;
+          while ((nl = buf.indexOf('\n')) !== -1) {
+            handleLine(buf.slice(0, nl));
+            buf = buf.slice(nl + 1);
+          }
+        }
+        if (buf.trim()) handleLine(buf);
+      } catch (streamErr) {
+        // Si se cortó antes de recibir texto, se propaga para usar el método normal; si no, se conserva lo recibido
+        if (!full) { row.remove(); throw streamErr; }
+      }
+
+      if (!full) { row.remove(); throw new Error('EMPTY_STREAM'); }
+      endStreamSpeech(ss);
+      return full;
+    }
+
     async function queryGeminiWithSmartDiscovery(history) {
       // Intentar descubrir los modelos habilitados para la clave
       let modelsToTry = CANDIDATE_MODELS.slice();
@@ -4893,6 +5351,32 @@ Tu comportamiento y carácter:
 
       // Escáner Óptico y Cámara
       if (btnHandsFree) btnHandsFree.addEventListener('click', () => setHandsFree(!handsFree));
+
+      // Tocar el orbe interrumpe a Ergo y le devuelve la palabra al usuario
+      const orbTap = document.getElementById('voice-orb-wrap');
+      if (orbTap) {
+        orbTap.addEventListener('pointerdown', () => {
+          if (!handsFree || !isSpeaking) return;
+          stopSpeaking();
+          if (pendingTurn) flushPendingTurn(); else scheduleListen(250);
+        });
+      }
+
+      // Ajustes de la conversación por voz
+      const selPatience = document.getElementById('voice-patience');
+      const chkBarge = document.getElementById('voice-bargein');
+      if (selPatience) {
+        selPatience.addEventListener('change', () => {
+          try { localStorage.setItem(STORAGE_PATIENCE, selPatience.value); } catch (e) {}
+          readVoiceSettings();
+        });
+      }
+      if (chkBarge) {
+        chkBarge.addEventListener('change', () => {
+          try { localStorage.setItem(STORAGE_BARGEIN, chkBarge.checked ? 'true' : 'false'); } catch (e) {}
+          readVoiceSettings();
+        });
+      }
       if (voiceEnd) {
         let holdTimer = null;
         const startHold = (ev) => {
