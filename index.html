@@ -2007,6 +2007,113 @@
       .drawer-panel { max-width: 86vw; }
       .profile-card { padding: 20px 16px; }
     }
+
+    /* ==========================================================================
+       ADAPTACIÓN A MÓVIL (comportamiento de app)
+       ========================================================================== */
+    html, body { overscroll-behavior-y: none; }
+    body { -webkit-touch-callout: none; touch-action: manipulation; }
+    textarea, input { -webkit-touch-callout: default; }
+
+    @media (max-width: 640px) {
+      header { padding-top: calc(env(safe-area-inset-top, 0px) + 12px); }
+      .orb-wrapper { width: 36px; height: 36px; }
+      .brand-section { gap: 10px; min-width: 0; }
+      .brand-meta { min-width: 0; }
+      .brand-meta .status-line { min-width: 0; max-width: 150px; }
+      #status-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #btn-new-chat-header { display: none; }
+      .theme-selector { max-width: 54px; padding: 6px 2px 6px 6px; font-size: 0.9rem; text-overflow: clip; }
+
+      .input-wrapper { padding: 8px 10px calc(env(safe-area-inset-bottom, 0px) + 10px); }
+      .input-box { flex-wrap: wrap; gap: 8px 6px; padding: 8px 10px; justify-content: space-between; align-items: center; }
+      textarea#user-input { flex: 1 1 100%; order: -1; font-size: 16px; min-height: 28px; }
+      .input-hints { display: none; }
+      #btn-handsfree { border-color: rgba(52, 211, 153, 0.5); color: var(--green-glow); }
+
+      .attachment-chip-info { max-width: 190px; }
+      .message-row { max-width: 94%; }
+      .drawer-panel { max-width: 88vw; }
+    }
+
+    /* PANTALLA DE VOZ (modo manos libres): negra para ahorrar batería en OLED */
+    .voice-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 180;
+      background: #000;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      padding: calc(env(safe-area-inset-top, 0px) + 24px) 28px calc(env(safe-area-inset-bottom, 0px) + 28px);
+      text-align: center;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .voice-overlay.active { display: flex; animation: messageAppear 0.3s ease; }
+    .voice-orb-wrap {
+      position: relative;
+      width: 250px;
+      height: 250px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .voice-orb {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #d1fae5 0%, var(--green-glow) 35%, var(--green-primary) 70%, #047857 100%);
+      box-shadow: 0 0 30px var(--green-primary), 0 0 70px rgba(16, 185, 129, 0.45);
+      animation: orbBreathe 5s ease-in-out infinite;
+    }
+    .voice-orb-aura {
+      position: absolute;
+      inset: 50px;
+      border-radius: 50%;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      animation: auraPulse 5s ease-in-out infinite;
+    }
+    .voice-overlay[data-state="listening"] .voice-orb { animation: orbBreathe 2.6s ease-in-out infinite; }
+    .voice-overlay[data-state="thinking"] .voice-orb { animation: orbCognition 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate; }
+    .voice-overlay[data-state="thinking"] .voice-orb-aura { animation: auraSpin 1.6s linear infinite; }
+    .voice-overlay[data-state="speaking"] .voice-orb { animation: orbSpeech 0.65s ease-in-out infinite alternate; }
+    .voice-overlay[data-state="speaking"] .voice-orb-aura { animation: auraSpeechPulse 0.65s ease-in-out infinite alternate; }
+
+    .voice-state {
+      font-family: var(--font-display);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      font-size: 0.95rem;
+      color: #6ee7b7;
+    }
+    .voice-caption { min-height: 1.4em; font-size: 0.95rem; color: #94a3b8; max-width: 90%; }
+    .voice-reply { font-size: 1.02rem; line-height: 1.55; color: #e2e8f0; max-width: 92%; max-height: 28vh; overflow: hidden; }
+    .voice-end {
+      margin-top: 10px;
+      position: relative;
+      overflow: hidden;
+      background: transparent;
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+      border-radius: 14px;
+      padding: 14px 28px;
+      font-size: 0.95rem;
+      font-family: var(--font-body);
+      cursor: pointer;
+    }
+    .voice-end::after {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 0;
+      background: rgba(239, 68, 68, 0.35);
+    }
+    .voice-end.holding::after { width: 100%; transition: width 0.8s linear; }
+    .voice-hint { font-size: 0.74rem; color: #64748b; max-width: 85%; line-height: 1.4; }
   </style>
 </head>
 <body>
@@ -2229,6 +2336,19 @@
         </button>
       </div>
     </div>
+  </div>
+
+  <!-- PANTALLA DE VOZ (MODO MANOS LIBRES) -->
+  <div class="voice-overlay" id="voice-overlay" data-state="waiting">
+    <div class="voice-orb-wrap">
+      <div class="voice-orb-aura"></div>
+      <div class="voice-orb"></div>
+    </div>
+    <div class="voice-state" id="voice-state">En espera</div>
+    <div class="voice-caption" id="voice-caption"></div>
+    <div class="voice-reply" id="voice-reply"></div>
+    <button type="button" class="voice-end" id="voice-end">Mantenga pulsado para terminar</button>
+    <div class="voice-hint">También puede decir «adiós Ergo». La pantalla evita toques accidentales en el bolsillo.</div>
   </div>
 
   <!-- API KEY MODAL -->
@@ -2549,6 +2669,12 @@
     const btnMute = document.getElementById('btn-mute');
     const btnMic = document.getElementById('btn-mic');
     const btnHandsFree = document.getElementById('btn-handsfree');
+    const voiceOverlay = document.getElementById('voice-overlay');
+    const voiceStateEl = document.getElementById('voice-state');
+    const voiceCaption = document.getElementById('voice-caption');
+    const voiceReply = document.getElementById('voice-reply');
+    const voiceEnd = document.getElementById('voice-end');
+    let voiceUiTimer = null;
 
     // Gestión de Documentos y Drag & Drop
     const dropOverlay = document.getElementById('drop-overlay');
@@ -3220,6 +3346,8 @@ Tu comportamiento y carácter:
               speakText('Muy bien, señor. Me retiro en silencio hasta que me llame.');
               return;
             }
+            if (voiceCaption) voiceCaption.textContent = '« ' + transcript + ' »';
+            if (voiceReply) voiceReply.textContent = '';
             userInput.value = transcript;
             adjustTextareaHeight();
             sendMessage();
@@ -3253,6 +3381,38 @@ Tu comportamiento y carácter:
         };
       } catch (err) {
         console.warn("Error iniciando SpeechRec:", err);
+      }
+    }
+
+    /* ---------- PANTALLA DE VOZ ---------- */
+    function refreshVoiceUI() {
+      if (!voiceOverlay) return;
+      let st = 'waiting';
+      let label = 'En espera';
+      if (isSpeaking) { st = 'speaking'; label = 'Ergo habla'; }
+      else if (isThinking) { st = 'thinking'; label = 'Deliberando'; }
+      else if (isRecording) { st = 'listening'; label = 'Le escucho'; }
+      voiceOverlay.setAttribute('data-state', st);
+      if (voiceStateEl) voiceStateEl.textContent = label;
+    }
+
+    function showVoiceReply(text) {
+      if (!voiceReply) return;
+      const clean = cleanTextForSpeech(text);
+      voiceReply.textContent = clean.length > 420 ? clean.slice(0, 420) + '…' : clean;
+    }
+
+    function showVoiceOverlay(on) {
+      if (!voiceOverlay) return;
+      clearInterval(voiceUiTimer);
+      if (on) {
+        if (voiceCaption) voiceCaption.textContent = '';
+        if (voiceReply) voiceReply.textContent = '';
+        voiceOverlay.classList.add('active');
+        refreshVoiceUI();
+        voiceUiTimer = setInterval(refreshVoiceUI, 300);
+      } else {
+        voiceOverlay.classList.remove('active');
       }
     }
 
@@ -3323,9 +3483,11 @@ Tu comportamiento y carácter:
         }
         requestWakeLock();
         statusText.textContent = "Modo manos libres activado";
+        showVoiceOverlay(true);
         startHandsFreeListening();
       } else {
         releaseWakeLock();
+        showVoiceOverlay(false);
         if (recognition && isRecording) {
           try { recognition.abort(); } catch (e) {}
         }
@@ -4175,6 +4337,7 @@ Tu comportamiento y carácter:
         renderConversationsList();
 
         appendMessageUI('ergo', reply);
+        if (handsFree) showVoiceReply(reply);
 
         // Locución en voz alta con la voz seleccionada
         speakText(reply);
@@ -4730,6 +4893,25 @@ Tu comportamiento y carácter:
 
       // Escáner Óptico y Cámara
       if (btnHandsFree) btnHandsFree.addEventListener('click', () => setHandsFree(!handsFree));
+      if (voiceEnd) {
+        let holdTimer = null;
+        const startHold = (ev) => {
+          ev.preventDefault();
+          voiceEnd.classList.add('holding');
+          clearTimeout(holdTimer);
+          holdTimer = setTimeout(() => {
+            voiceEnd.classList.remove('holding');
+            setHandsFree(false);
+          }, 800);
+        };
+        const cancelHold = () => {
+          clearTimeout(holdTimer);
+          voiceEnd.classList.remove('holding');
+        };
+        voiceEnd.addEventListener('pointerdown', startHold);
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => voiceEnd.addEventListener(t, cancelHold));
+        voiceEnd.addEventListener('contextmenu', (ev) => ev.preventDefault());
+      }
       document.addEventListener('visibilitychange', () => {
         if (!handsFree) return;
         if (document.hidden) {

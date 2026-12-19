@@ -1,6 +1,6 @@
 // Service worker de Ergo: guarda la app para abrirla rápido y sin conexión.
 // Las llamadas a Gemini y a las fuentes de Google (otro origen) van siempre directas a la red.
-const CACHE = 'ergo-v1';
+const CACHE = 'ergo-v2';
 const SHELL = [
   './',
   './index.html',
